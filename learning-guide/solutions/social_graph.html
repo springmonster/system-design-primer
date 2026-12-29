@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>social_graph 设计题解</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+  <base href="../../solutions/system_design/social_graph/">
+  <style>body{max-width:900px;margin:2rem auto;padding:0 1rem;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.6;} img{max-width:100%;}</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">social_graph 设计题解</h1>
+</header>
+<h1 id="为社交网络设计数据结构">为社交网络设计数据结构</h1>
+<p><strong>注释：为了避免重复，这篇文章的链接直接关联到 <a
+href="https://github.com/donnemartin/system-design-primer#index-of-system-design-topics">系统设计主题</a>
+的相关章节。为一讨论要点、折中方案和可选方案做参考。</strong></p>
+<h2 id="第-1-步用例和约束概要">第 1 步：用例和约束概要</h2>
+<blockquote>
+<p>收集需求并调查问题。 通过提问清晰用例和约束。 讨论假设。</p>
+</blockquote>
+<p>如果没有面试官提出明确的问题，我们将自己定义一些用例和约束条件。</p>
+<h3 id="用例">用例</h3>
+<h4
+id="我们就处理以下用例审视这一问题">我们就处理以下用例审视这一问题</h4>
+<ul>
+<li><strong>用户</strong> 寻找某人并显示与被寻人之间的最短路径</li>
+<li><strong>服务</strong> 高可用</li>
+</ul>
+<h3 id="约束和假设">约束和假设</h3>
+<h4 id="状态假设">状态假设</h4>
+<ul>
+<li>流量分布不均
+<ul>
+<li>某些搜索比别的更热门，同时某些搜索仅执行一次</li>
+</ul></li>
+<li>图数据不适用单一机器</li>
+<li>图的边没有权重</li>
+<li>1 千万用户</li>
+<li>每个用户平均有 50 个朋友</li>
+<li>每月 10 亿次朋友搜索</li>
+</ul>
+<p>训练使用更传统的系统 - 别用图特有的解决方案例如 <a
+href="http://graphql.org/">GraphQL</a> 或图数据库如 <a
+href="https://neo4j.com/">Neo4j</a>。</p>
+<h4 id="计算使用">计算使用</h4>
+<p><strong>向你的面试官厘清你是否应该做粗略的使用计算</strong></p>
+<ul>
+<li>50 亿朋友关系
+<ul>
+<li>1 亿用户 * 平均每人 50 个朋友</li>
+</ul></li>
+<li>每秒 400 次搜索请求</li>
+</ul>
+<p>便捷的转换指南：</p>
+<ul>
+<li>每月 250 万秒</li>
+<li>每秒 1 个请求 = 每月 250 万次请求</li>
+<li>每秒 40 个请求 = 每月 1 亿次请求</li>
+<li>每秒 400 个请求 = 每月 10 亿次请求</li>
+</ul>
+<h2 id="第-2-步创建高级设计方案">第 2 步：创建高级设计方案</h2>
+<blockquote>
+<p>用所有重要组件概述高水平设计</p>
+</blockquote>
+<p><img src="http://i.imgur.com/wxXyq2J.png" alt="Imgur" /></p>
+<h2 id="第-3-步设计核心组件">第 3 步：设计核心组件</h2>
+<blockquote>
+<p>深入每个核心组件的细节。</p>
+</blockquote>
+<h3 id="用例-用户搜索某人并查看到被搜人的最短路径">用例：
+用户搜索某人并查看到被搜人的最短路径</h3>
+<p><strong>和你的面试官说清你期望的代码量</strong></p>
+<p>没有百万用户（点）的和十亿朋友关系（边）的限制，我们能够用一般 BFS
+方法解决无权重最短路径任务：</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Graph(Graph):</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> shortest_path(<span class="va">self</span>, source, dest):</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> source <span class="kw">is</span> <span class="va">None</span> <span class="kw">or</span> dest <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">None</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> source <span class="kw">is</span> dest:</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> [source.key]</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        prev_node_keys <span class="op">=</span> <span class="va">self</span>._shortest_path(source, dest)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> prev_node_keys <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">None</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>            path_ids <span class="op">=</span> [dest.key]</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>            prev_node_key <span class="op">=</span> prev_node_keys[dest.key]</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">while</span> prev_node_key <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>                path_ids.append(prev_node_key)</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>                prev_node_key <span class="op">=</span> prev_node_keys[prev_node_key]</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> path_ids[::<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> _shortest_path(<span class="va">self</span>, source, dest):</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>        queue <span class="op">=</span> deque()</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>        queue.append(source)</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>        prev_node_keys <span class="op">=</span> {source.key: <span class="va">None</span>}</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>        source.visit_state <span class="op">=</span> State.visited</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> queue:</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>            node <span class="op">=</span> queue.popleft()</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> node <span class="kw">is</span> dest:</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> prev_node_keys</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>            prev_node <span class="op">=</span> node</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> adj_node <span class="kw">in</span> node.adj_nodes.values():</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> adj_node.visit_state <span class="op">==</span> State.unvisited:</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>                    queue.append(adj_node)</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>                    prev_node_keys[adj_node.key] <span class="op">=</span> prev_node.key</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>                    adj_node.visit_state <span class="op">=</span> State.visited</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">None</span></span></code></pre></div>
+<p>我们不能在同一台机器上满足所有用户，我们需要通过
+<strong>人员服务器</strong> <a
+href="https://github.com/donnemartin/system-design-primer#sharding">拆分</a>
+用户并且通过 <strong>查询服务</strong> 访问。</p>
+<ul>
+<li><strong>客户端</strong> 向 <strong>服务器</strong>
+发送请求，<strong>服务器</strong> 作为 <a
+href="https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server">反向代理</a></li>
+<li><strong>搜索 API</strong> 服务器向 <strong>用户图服务</strong>
+转发请求</li>
+<li><strong>用户图服务</strong> 有以下功能：
+<ul>
+<li>使用 <strong>查询服务</strong> 找到当前用户信息存储的
+<strong>人员服务器</strong></li>
+<li>找到适当的 <strong>人员服务器</strong> 检索当前用户的
+<code>friend_ids</code> 列表</li>
+<li>把当前用户作为 <code>source</code> 运行 BFS 搜索算法同时 当前用户的
+<code>friend_ids</code> 作为每个 <code>adjacent_node</code> 的 ids</li>
+<li>给定 id 获取 <code>adjacent_node</code>:
+<ul>
+<li><strong>用户图服务</strong> 将 <strong>再次</strong> 和
+<strong>查询服务</strong> 通讯，最后判断出和给定 id 相匹配的存储
+<code>adjacent_node</code> 的
+<strong>人员服务器</strong>（有待优化）</li>
+</ul></li>
+</ul></li>
+</ul>
+<p><strong>和你的面试官说清你应该写的代码量</strong></p>
+<p><strong>注释</strong>：简易版错误处理执行如下。询问你是否需要编写适当的错误处理方法。</p>
+<p><strong>查询服务</strong> 实现：</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> LookupService(<span class="bu">object</span>):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.lookup <span class="op">=</span> <span class="va">self</span>._init_lookup()  <span class="co"># key: person_id, value: person_server</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> _init_lookup(<span class="va">self</span>):</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        ...</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> lookup_person_server(<span class="va">self</span>, person_id):</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>.lookup[person_id]</span></code></pre></div>
+<p><strong>人员服务器</strong> 实现：</p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> PersonServer(<span class="bu">object</span>):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.people <span class="op">=</span> {}  <span class="co"># key: person_id, value: person</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> add_person(<span class="va">self</span>, person):</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        ...</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> people(<span class="va">self</span>, ids):</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        results <span class="op">=</span> []</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> <span class="bu">id</span> <span class="kw">in</span> ids:</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="bu">id</span> <span class="kw">in</span> <span class="va">self</span>.people:</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>                results.append(<span class="va">self</span>.people[<span class="bu">id</span>])</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> results</span></code></pre></div>
+<p><strong>用户</strong> 实现：</p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Person(<span class="bu">object</span>):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, <span class="bu">id</span>, name, friend_ids):</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.<span class="bu">id</span> <span class="op">=</span> <span class="bu">id</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.name <span class="op">=</span> name</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.friend_ids <span class="op">=</span> friend_ids</span></code></pre></div>
+<p><strong>用户图服务</strong> 实现：</p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> UserGraphService(<span class="bu">object</span>):</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, lookup_service):</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.lookup_service <span class="op">=</span> lookup_service</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> person(<span class="va">self</span>, person_id):</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>        person_server <span class="op">=</span> <span class="va">self</span>.lookup_service.lookup_person_server(person_id)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> person_server.people([person_id])</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> shortest_path(<span class="va">self</span>, source_key, dest_key):</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> source_key <span class="kw">is</span> <span class="va">None</span> <span class="kw">or</span> dest_key <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">None</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> source_key <span class="kw">is</span> dest_key:</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> [source_key]</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>        prev_node_keys <span class="op">=</span> <span class="va">self</span>._shortest_path(source_key, dest_key)</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> prev_node_keys <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">None</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Iterate through the path_ids backwards, starting at dest_key</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>            path_ids <span class="op">=</span> [dest_key]</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>            prev_node_key <span class="op">=</span> prev_node_keys[dest_key]</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>            <span class="cf">while</span> prev_node_key <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>                path_ids.append(prev_node_key)</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>                prev_node_key <span class="op">=</span> prev_node_keys[prev_node_key]</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Reverse the list since we iterated backwards</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> path_ids[::<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> _shortest_path(<span class="va">self</span>, source_key, dest_key, path):</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Use the id to get the Person</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>        source <span class="op">=</span> <span class="va">self</span>.person(source_key)</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Update our bfs queue</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>        queue <span class="op">=</span> deque()</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>        queue.append(source)</span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>        <span class="co"># prev_node_keys keeps track of each hop from</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>        <span class="co"># the source_key to the dest_key</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>        prev_node_keys <span class="op">=</span> {source_key: <span class="va">None</span>}</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>        <span class="co"># We&#39;ll use visited_ids to keep track of which nodes we&#39;ve</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>        <span class="co"># visited, which can be different from a typical bfs where</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>        <span class="co"># this can be stored in the node itself</span></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>        visited_ids <span class="op">=</span> <span class="bu">set</span>()</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>        visited_ids.add(source.<span class="bu">id</span>)</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> queue:</span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>            node <span class="op">=</span> queue.popleft()</span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> node.key <span class="kw">is</span> dest_key:</span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> prev_node_keys</span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>            prev_node <span class="op">=</span> node</span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> friend_id <span class="kw">in</span> node.friend_ids:</span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> friend_id <span class="kw">not</span> <span class="kw">in</span> visited_ids:</span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>                    friend_node <span class="op">=</span> <span class="va">self</span>.person(friend_id)</span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>                    queue.append(friend_node)</span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>                    prev_node_keys[friend_id] <span class="op">=</span> prev_node.key</span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>                    visited_ids.add(friend_id)</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">None</span></span></code></pre></div>
+<p>我们用的是公共的 <a
+href="https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest"><strong>REST
+API</strong></a>：</p>
+<pre><code>$ curl https://social.com/api/v1/friend_search?person_id=1234</code></pre>
+<p>响应：</p>
+<pre><code>{
+    &quot;person_id&quot;: &quot;100&quot;,
+    &quot;name&quot;: &quot;foo&quot;,
+    &quot;link&quot;: &quot;https://social.com/foo&quot;,
+},
+{
+    &quot;person_id&quot;: &quot;53&quot;,
+    &quot;name&quot;: &quot;bar&quot;,
+    &quot;link&quot;: &quot;https://social.com/bar&quot;,
+},
+{
+    &quot;person_id&quot;: &quot;1234&quot;,
+    &quot;name&quot;: &quot;baz&quot;,
+    &quot;link&quot;: &quot;https://social.com/baz&quot;,
+},</code></pre>
+<p>内部通信使用 <a
+href="https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc">远端过程调用</a>。</p>
+<h2 id="第-4-步扩展设计">第 4 步：扩展设计</h2>
+<blockquote>
+<p>在给定约束条件下，定义和确认瓶颈。</p>
+</blockquote>
+<p><img src="http://i.imgur.com/cdCv5g7.png" alt="Imgur" /></p>
+<p><strong>重要：别简化从最初设计到最终设计的过程！</strong></p>
+<p>你将要做的是：1) <strong>基准/负载 测试</strong>， 2) 瓶颈
+<strong>概述</strong>， 3) 当评估可选和折中方案时定位瓶颈，4) 重复。以
+<a href="../../../learning-guide/solutions/scaling_aws.html">在 AWS
+上设计支持百万级到千万级用户的系统</a> 为参考迭代地扩展最初设计。</p>
+<p>讨论最初设计可能遇到的瓶颈和处理方法十分重要。例如，什么问题可以通过添加多台
+<strong>Web 服务器</strong> 作为 <strong>负载均衡</strong>
+解决？<strong>CDN</strong>？<strong>主从副本</strong>？每个问题都有哪些替代和
+<strong>折中</strong> 方案？</p>
+<p>我们即将介绍一些组件来完成设计和解决扩展性问题。内部负载均衡不显示以减少混乱。</p>
+<p><strong>避免重复讨论</strong>，以下网址链接到 <a
+href="https://github.com/donnemartin/system-design-primer#index-of-system-design-topics">系统设计主题</a>
+相关的主流方案、折中方案和替代方案。</p>
+<ul>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#domain-name-system">DNS</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#load-balancer">负载均衡</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#horizontal-scaling">横向扩展</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server">Web
+服务器（反向代理）</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#application-layer">API
+服务器（应用层）</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#cache">缓存</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#consistency-patterns">一致性模式</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#availability-patterns">可用性模式</a></li>
+</ul>
+<p>解决 <strong>平均</strong> 每秒 400
+次请求的限制（峰值），人员数据可以存在例如 Redis 或 Memcached 这样的
+<strong>内存</strong>
+中以减少响应次数和下游流量通信服务。这尤其在用户执行多次连续查询和查询哪些广泛连接的人时十分有用。从内存中读取
+1MB 数据大约要 250 微秒，从 SSD 中读取同样大小的数据时间要长 4
+倍，从硬盘要长 80
+倍。<sup><a href=https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know>1</a></sup></p>
+<p>以下是进一步优化方案：</p>
+<ul>
+<li>在 <strong>内存</strong>
+中存储完整的或部分的BFS遍历加快后续查找</li>
+<li>在 <strong>NoSQL 数据库</strong>
+中批量离线计算并存储完整的或部分的BFS遍历加快后续查找</li>
+<li>在同一台 <strong>人员服务器</strong>
+上托管批处理同一批朋友查找减少机器跳转
+<ul>
+<li>通过地理位置 <a
+href="https://github.com/donnemartin/system-design-primer#sharding">拆分</a>
+<strong>人员服务器</strong> 来进一步优化，因为朋友通常住得都比较近</li>
+</ul></li>
+<li>同时进行两个 BFS 查找，一个从 source 开始，一个从 destination
+开始，然后合并两个路径</li>
+<li>从有庞大朋友圈的人开始找起，这样更有可能减小当前用户和搜索目标之间的
+<a
+href="https://en.wikipedia.org/wiki/Six_degrees_of_separation">离散度数</a></li>
+<li>在询问用户是否继续查询之前设置基于时间或跳跃数阈值，当在某些案例中搜索耗费时间过长时。</li>
+<li>使用类似 <a href="https://neo4j.com/">Neo4j</a> 的
+<strong>图数据库</strong> 或图特定查询语法，例如 <a
+href="http://graphql.org/">GraphQL</a>（如果没有禁止使用
+<strong>图数据库</strong> 的限制的话）</li>
+</ul>
+<h2 id="额外的话题">额外的话题</h2>
+<blockquote>
+<p>根据问题的范围和剩余时间，还需要深入讨论其他问题。</p>
+</blockquote>
+<h3 id="sql-扩展模式">SQL 扩展模式</h3>
+<ul>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#master-slave-replication">读取副本</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#federation">集合</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#sharding">分区</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#denormalization">反规范化</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#sql-tuning">SQL
+调优</a></li>
+</ul>
+<h4 id="nosql">NoSQL</h4>
+<ul>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#key-value-store">键值存储</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#document-store">文档存储</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#wide-column-store">宽表存储</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#graph-database">图数据库</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#sql-or-nosql">SQL
+vs NoSQL</a></li>
+</ul>
+<h3 id="缓存">缓存</h3>
+<ul>
+<li>缓存到哪里
+<ul>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#client-caching">客户端缓存</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#cdn-caching">CDN
+缓存</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#web-server-caching">Web
+服务缓存</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#database-caching">数据库缓存</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#application-caching">应用缓存</a></li>
+</ul></li>
+<li>缓存什么
+<ul>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#caching-at-the-database-query-level">数据库请求层缓存</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#caching-at-the-object-level">对象层缓存</a></li>
+</ul></li>
+<li>何时更新缓存
+<ul>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#cache-aside">预留缓存</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#write-through">完全写入</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#write-behind-write-back">延迟写
+(写回)</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#refresh-ahead">事先更新</a></li>
+</ul></li>
+</ul>
+<h3 id="异步性和微服务">异步性和微服务</h3>
+<ul>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#message-queues">消息队列</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#task-queues">任务队列</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#back-pressure">回退压力</a></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#microservices">微服务</a></li>
+</ul>
+<h3 id="沟通">沟通</h3>
+<ul>
+<li>关于折中方案的讨论:
+<ul>
+<li>客户端的外部通讯 - <a
+href="https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest">遵循
+REST 的 HTTP APIs</a></li>
+<li>内部通讯 - <a
+href="https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc">RPC</a></li>
+</ul></li>
+<li><a
+href="https://github.com/donnemartin/system-design-primer#service-discovery">服务探索</a></li>
+</ul>
+<h3 id="安全性">安全性</h3>
+<p>参考 <a
+href="https://github.com/donnemartin/system-design-primer#security">安全章节</a></p>
+<h3 id="延迟数字指标">延迟数字指标</h3>
+<p>查阅 <a
+href="https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know">每个程序员必懂的延迟数字</a></p>
+<h3 id="正在进行">正在进行</h3>
+<ul>
+<li>继续基准测试并监控你的系统以解决出现的瓶颈问题</li>
+<li>扩展是一个迭代的过程</li>
+</ul>
+</body>
+</html>

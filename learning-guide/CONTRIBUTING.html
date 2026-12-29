@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>CONTRIBUTING.md</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <base href="../">
+  <style>body{max-width:900px;margin:2rem auto;padding:0 1rem;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.6;} img{max-width:100%%;}</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">CONTRIBUTING.md</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#contributing" id="toc-contributing">Contributing</a>
+<ul>
+<li><a href="#bug-reports" id="toc-bug-reports">Bug Reports</a></li>
+<li><a href="#pull-requests" id="toc-pull-requests">Pull Requests</a>
+<ul>
+<li><a href="#github-pull-requests-docs"
+id="toc-github-pull-requests-docs">GitHub Pull Requests Docs</a></li>
+</ul></li>
+<li><a href="#translations" id="toc-translations">Translations</a>
+<ul>
+<li><a href="#changes-to-translations"
+id="toc-changes-to-translations">Changes to translations</a></li>
+<li><a href="#adding-translations-to-new-languages"
+id="toc-adding-translations-to-new-languages">Adding translations to new
+languages</a></li>
+<li><a href="#translation-template-credits"
+id="toc-translation-template-credits">Translation template
+credits</a></li>
+</ul></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="contributing">Contributing</h1>
+<p>Contributions are welcome!</p>
+<p><strong>Please carefully read this page to make the code review
+process go as smoothly as possible and to maximize the likelihood of
+your contribution being merged.</strong></p>
+<h2 id="bug-reports">Bug Reports</h2>
+<p>For bug reports or requests <a
+href="https://github.com/donnemartin/system-design-primer/issues">submit
+an issue</a>.</p>
+<h2 id="pull-requests">Pull Requests</h2>
+<p>The preferred way to contribute is to fork the <a
+href="https://github.com/donnemartin/system-design-primer">main
+repository</a> on GitHub.</p>
+<ol type="1">
+<li><p>Fork the <a
+href="https://github.com/donnemartin/system-design-primer">main
+repository</a>. Click on the 'Fork' button near the top of the page.
+This creates a copy of the code under your account on the GitHub
+server.</p></li>
+<li><p>Clone this copy to your local disk:</p>
+<pre><code> $ git clone git@github.com:YourLogin/system-design-primer.git
+ $ cd system-design-primer</code></pre></li>
+<li><p>Create a branch to hold your changes and start making changes.
+Don't work in the <code>master</code> branch!</p>
+<pre><code> $ git checkout -b my-feature</code></pre></li>
+<li><p>Work on this copy on your computer using Git to do the version
+control. When you're done editing, run the following to record your
+changes in Git:</p>
+<pre><code> $ git add modified_files
+ $ git commit</code></pre></li>
+<li><p>Push your changes to GitHub with:</p>
+<pre><code> $ git push -u origin my-feature</code></pre></li>
+<li><p>Finally, go to the web page of your fork of the
+<code>system-design-primer</code> repo and click 'Pull Request' to send
+your changes for review.</p></li>
+</ol>
+<h3 id="github-pull-requests-docs">GitHub Pull Requests Docs</h3>
+<p>If you are not familiar with pull requests, review the <a
+href="https://help.github.com/articles/using-pull-requests/">pull
+request docs</a>.</p>
+<h2 id="translations">Translations</h2>
+<p>We'd like for the guide to be available in many languages. Here is
+the process for maintaining translations:</p>
+<ul>
+<li>This original version and content of the guide is maintained in
+English.</li>
+<li>Translations follow the content of the original. Contributors must
+speak at least some English, so that translations do not diverge.</li>
+<li>Each translation has a maintainer to update the translation as the
+original evolves and to review others' changes. This doesn't require a
+lot of time, but a review by the maintainer is important to maintain
+quality.</li>
+</ul>
+<p>See <a href="learning-guide/TRANSLATIONS.html">Translations</a>.</p>
+<h3 id="changes-to-translations">Changes to translations</h3>
+<ul>
+<li>Changes to content should be made to the English version first, and
+then translated to each other language.</li>
+<li>Changes that improve translations should be made directly on the
+file for that language. Pull requests should only modify one language at
+a time.</li>
+<li>Submit a pull request with changes to the file in that language.
+Each language has a maintainer, who reviews changes in that language.
+Then the primary maintainer <a
+href="https://github.com/donnemartin">@donnemartin</a> merges it
+in.</li>
+<li>Prefix pull requests and issues with language codes if they are for
+that translation only, e.g. "es: Improve grammar", so maintainers can
+find them easily.</li>
+<li>Tag the translation maintainer for a code review, see the list of <a
+href="learning-guide/TRANSLATIONS.html">translation maintainers</a>.
+<ul>
+<li>You will need to get a review from a native speaker (preferably the
+language maintainer) before your pull request is merged.</li>
+</ul></li>
+</ul>
+<h3 id="adding-translations-to-new-languages">Adding translations to new
+languages</h3>
+<p>Translations to new languages are always welcome! Keep in mind a
+translation must be maintained.</p>
+<ul>
+<li>Do you have time to be a maintainer for a new language? Please see
+the list of <a href="learning-guide/TRANSLATIONS.html">translations</a> and tell us so we
+know we can count on you in the future.</li>
+<li>Check the <a href="learning-guide/TRANSLATIONS.html">translations</a>, issues, and
+pull requests to see if a translation is in progress or stalled. If it's
+in progress, offer to help. If it's stalled, consider becoming the
+maintainer if you can commit to it.</li>
+<li>If a translation has not yet been started, file an issue for your
+language so people know you are working on it and we'll coordinate.
+Confirm you are native level in the language and are willing to maintain
+the translation, so it's not orphaned.</li>
+<li>To get started, fork the repo, then submit a pull request to the
+main repo with the single file README-xx.md added, where xx is the
+language code. Use standard <a
+href="https://www.w3.org/International/articles/language-tags/">IETF
+language tags</a>, i.e. the same as is used by Wikipedia, <em>not</em>
+the code for a single country. These are usually just the two-letter
+lowercase code, for example, <code>fr</code> for French and
+<code>uk</code> for Ukrainian (not <code>ua</code>, which is for the
+country). For languages that have variations, use the shortest tag, such
+as <code>zh-Hant</code>.</li>
+<li>Feel free to invite friends to help your original translation by
+having them fork your repo, then merging their pull requests to your
+forked repo. Translations are difficult and usually have errors that
+others need to find.</li>
+<li>Add links to your translation at the top of every README-XX.md file.
+For consistency, the link should be added in alphabetical order by ISO
+code, and the anchor text should be in the native language.</li>
+<li>When you've fully translated the English README.md, comment on the
+pull request in the main repo that it's ready to be merged.
+<ul>
+<li>You'll need to have a complete and reviewed translation of the
+English README.md before your translation will be merged into the
+<code>master</code> branch.</li>
+<li>Once accepted, your pull request will be squashed into a single
+commit into the <code>master</code> branch.</li>
+</ul></li>
+</ul>
+<h3 id="translation-template-credits">Translation template credits</h3>
+<p>Thanks to <a
+href="https://github.com/jlevy/the-art-of-command-line">The Art of
+Command Line</a> for the translation template.</p>
+</body>
+</html>
