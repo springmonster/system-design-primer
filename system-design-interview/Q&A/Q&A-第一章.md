@@ -27,6 +27,9 @@
 | 10 | 分片扩容、重分片、热点 key | 一致性哈希或哈希槽 + 预分片；热点单独治理 | `user_id % N` 长期取模 |
 | 11 | 跨分片查询、事务、全局 ID | 共置聚合 + 索引表/CQRS 读模型 + Outbox/Saga + 号段 ID | 跨分片 JOIN、默认 2PC |
 | 12 | 日志、指标、自动化怎么落地 | 旁路上报 + SLO 告警 + IaC/CI-CD + 定期演练 | 同步写日志到请求路径 |
+| 13 | 该用关系库还是 NoSQL | 默认关系型，按数据模型→一致性→扩展三问决策 | 一看量大就换 NoSQL |
+| 14 | 公网安全（加密/认证/限流） | 边缘 TLS 终止 + 全程加密 + Argon2id 存密码 + 双维度限流回 429 | 只加密边缘、内网明文 |
+| 15 | 慢依赖拖垮服务 | 每次调用设超时 + 单层重试退避抖动 + 熔断降级 + 背压 | 不设超时裸调 |
 
 ## 名词与缩写速查
 
@@ -229,8 +232,8 @@ function on_primary_timeout():
 | 写后短窗口读主库 | 业界通用（主流） | 写入后把该用户标记一段时间，期间读走主库 | 主库读压力略增 | 资料页、订单页 |
 | 位点等待 | 业界通用（中大型） | 写返回位点，读从库前检查位点是否已同步 | 需要代理或 SDK 支持 | 对一致性有要求的读 |
 | 同一事务内写读都走主库 | 业界通用（读者补充） | 写和紧跟着的读放在同一个事务、同一个连接里，事务内读能看到自己刚写的值 | 只覆盖同一次请求内的读；长事务持锁 | 下单后立刻返回订单详情 |
-| 写接口直接返回结果 | 业界通用（主流） | `INSERT/UPDATE ... RETURNING` 让数据库直接返回新行；或写接口把新实体放进响应体，前端用它渲染，不再发第二次读 | 只消除“写完立刻读”这一次，跨页面、跨设备的读仍需其他方案 | 创建、修改类接口的返回 |
-| 乐观 UI | 业界通用（前端） | 前端先乐观显示新值，后台再校验；失败就回滚提示 | 需要额外的前端状态处理 | 交互型页面、弱一致场景 |
+| 写接口直接返回结果（消除类） | 业界通用（主流） | `INSERT/UPDATE ... RETURNING` 让数据库直接返回新行；或写接口把新实体放进响应体，前端用它渲染，不再发第二次读 | 只消除“写完立刻读”这一次，跨页面、跨设备的读仍需其他方案 | 创建、修改类接口的返回 |
+| 乐观 UI（消除类） | 业界通用（前端） | 前端先乐观显示新值，后台再校验；失败就回滚提示 | 需要额外的前端状态处理 | 交互型页面、弱一致场景 |
 | 延迟摘除从库 | 业界通用 | 复制延迟超过阈值时暂时不把读分给它 | 延迟高时读容量下降 | 从库数量多的读池 |
 | 所有读都走主库 | 不推荐默认 | 放弃读写分离 | 主库压力大，扩展性差 | 小流量或强一致核心读 |
 
@@ -287,6 +290,7 @@ function read_user(user_id):
 | Write Through / Write Behind | 业界通用（特定场景） | 写请求经过缓存层，同步或异步写库 | 写延迟上升；异步可能丢数据 | 计数、排行榜等派生数据 |
 | Facebook lease 租约 | 业界通用（进阶） | miss 时缓存发给客户端一个 64 位租约 token，set 必须带 token；delete 会使未失效的 token 作废，带作废 token 的旧值写回被拒绝；默认每个 key 每 10 秒只发一个 token 防雪崩 | 需要改造缓存客户端协议 | 多写方并发写同一 key 的大规模场景 |
 | 先改缓存再异步写库 | 不推荐 | 先更新缓存，后台写数据库 | 写库失败留下脏缓存 | 除特殊设计外不建议 |
+| 不缓存强一致数据（消除类） | 业界通用（主流） | 对一致性要求高的数据根本不缓存，读直接查库 | 读负载落在数据库，需要数据库扛得住 | 余额、库存等强一致数据 |
 
 **细节补课：Facebook lease 租约的完整时序**：lease 解决“旧值后写回”这个 Cache Aside 的经典竞态——客户端 C1 未命中拿到租约 L1，慢查询读到旧值 v1；同时 C2 更新数据库为 v2 并发删除缓存（delete 到达时使 L1 作废）；C2 未命中拿到 L2，读到 v2 写入缓存成功；C1 拿着已作废的 L1 想写回 v1，被缓存拒绝，缓存留下的是 v2。这类似 CPU 的 load-link/store-conditional：先“带租约读”，提交时租约已作废就写不进去。默认每 key 每 10 秒只发一个 token，其余 miss 收到“稍等片刻”后重试，同时解决缓存击穿；论文实测热点 key 打到数据库的峰值从 1.7 万 QPS 降到 1300。局限：租约只防“旧值写回”，不防“读到旧值”；能容忍短暂旧值的应用可以直接用 recently-deleted 区域的 stale 值，不等回填。参考 [Scaling Memcache at Facebook（NSDI'13）](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)、[MIT 6.824 论文 FAQ](https://pdos.csail.mit.edu/6.824/papers/memcache-faq.txt)。
 
@@ -455,7 +459,7 @@ function request_with_failover(domain, request):
 | 方案 | 是否业界通用 | 做法 | 代价或限制 | 适用场景 |
 |---|---|---|---|---|
 | 集中式会话存储 Redis + TTL | 业界通用（传统 Web 主流） | 会话写 Redis 多副本，Web 无状态 | 每请求查一次存储 | 服务端渲染、需要即时踢下线 |
-| 短期签名令牌 + 刷新令牌 | 业界通用（API/移动端主流） | 访问令牌短效，服务端验签；刷新令牌可撤销 | 主动撤销有延迟 | API、移动端、多机房 |
+| 短期签名令牌 + 刷新令牌（消除/绕开类） | 业界通用（API/移动端主流） | 访问令牌短效，服务端验签；刷新令牌可撤销 | 主动撤销有延迟 | API、移动端、多机房 |
 | 粘性会话 | 过渡方案，不推荐长期 | 同一用户固定到同一台 Web | 故障丢会话，扩缩容不均 | 遗留系统改造过渡 |
 | 指标驱动扩缩容 | 业界通用 | 按 CPU、QPS、延迟或队列长度扩缩 | 指标滞后、需处理冷启动 | 无状态 Web 与 Worker |
 | 本地文件存会话 | 不推荐 | 会话写本机磁盘 | 故障丢、无法水平扩展 | 不建议生产使用 |
@@ -514,7 +518,7 @@ function autoscaler_tick():
 |---|---|---|---|---|
 | 版本化 URL | 业界通用（最常用） | 文件名带内容哈希，旧 URL 长缓存，新 URL 首次回源 | 需要构建系统配合 | 前端 JS/CSS/图片 |
 | CDN 刷新 API | 业界通用（补充） | 发布后主动调用刷新接口 | 有频率限制，传播有延迟 | 紧急修正、HTML |
-| 客户端回源降级 | 业界通用 | CDN 加载失败时前端重试源站或备用域名 | 源站要有容量，重试会放大流量 | 关键静态资源 |
+| 客户端回源降级（绕开类） | 业界通用 | CDN 加载失败时前端重试源站或备用域名 | 源站要有容量，重试会放大流量 | 关键静态资源 |
 | 多 CDN 调度 | 业界通用（大型） | 接入多家 CDN，按健康与权重切换 | 缓存同步与成本复杂 | 全球业务、高可用 |
 | Origin Shield / 回源收敛 | 业界通用（高流量） | 合并回源、区域缓存层、源站限流 | 多一层架构与配置 | 高流量站点 |
 | 永久缓存不刷新 | 不推荐 | 资源永不更新 | 用户永远拿旧版本 | 不适用于会变的资源 |
@@ -574,7 +578,7 @@ script.onerror = function():
 |---|---|---|---|---|
 | GeoDNS 主备 + 容量冗余 | 业界通用（起步主流） | 按地域解析，故障时切健康机房；按单机房故障预留容量 | DNS 缓存影响切换时间，成本高 | 大多数多机房业务 |
 | GSLB / 全局流量管理 | 业界通用 | 按延迟、权重、健康状态调度流量 | 厂商依赖与成本 | 多区域双活 |
-| 单写区域 + 异步复制 | 业界通用（数据层主流） | 用户归属一个主区域写入，其他区域异步复制只读 | 跨区写延迟，切换有丢数据窗口 | 社交资料、订单 |
+| 单写区域 + 异步复制（绕开类） | 业界通用（数据层主流） | 用户归属一个主区域写入，其他区域异步复制只读 | 跨区写延迟，切换有丢数据窗口 | 社交资料、订单 |
 | 多区域双活 + 冲突合并 | 业界通用（特定场景） | 各地都能写，用 CRDT/版本向量/业务规则合并 | 冲突复杂，测试难，成本高 | 购物车、在线状态 |
 | 默认 LWW 多主 | 不推荐 | 多地可写，冲突时最后写入胜出 | 会静默丢数据 | 不建议直接用于订单等数据 |
 
@@ -699,6 +703,7 @@ function on_message(msg):
 
 | 方案 | 是否业界通用 | 做法 | 代价或限制 | 适用场景 |
 |---|---|---|---|---|
+| 先不拆：索引/缓存/读写分离/分区表（消除类） | 业界通用（主流） | 先榨干单库能力：加索引、加缓存、读写分离、冷热分区 | 单机有上限，到顶后还是要拆 | 数据量在单机可承受范围时 |
 | 一致性哈希或哈希槽 | 业界通用（主流） | key 哈希到环或槽，节点增减只迁部分数据 | 范围查询弱，多键操作受限 | 按主键访问的 KV 与缓存 |
 | 范围分片 + 路由表 | 业界通用 | 按范围切，记录范围到分片的映射 | 单调递增 key 集中写最新分片 | 时序数据、范围查询 |
 | 预分片 + 目录路由 | 业界通用（大规模） | 先建多逻辑分片，目录表记录逻辑到物理映射 | 目录表维护复杂 | 自建分库分表、多租户 |
@@ -862,6 +867,175 @@ function check_slo():
 
 ---
 
+## 问题 13：该用关系数据库还是 NoSQL
+
+**书中在哪**：p.10「Which databases to use?」小节。
+
+**问题是什么**：书给的判据只有三条：数据非结构化、量大、不需要 JOIN，就用 NoSQL。这个清单会误导读者：一是没讲 CAP 定理，读者不知道选 NoSQL 默认要接受什么代价；二是把 KV、文档、列族、图混成一个「NoSQL」；三是暗示「量大就得离开关系库」——实际上 Instagram、Cloudflare、Meta 这类巨型流量系统的主力存储至今还是 PostgreSQL/MySQL。
+
+**图示审查**：本节书里没有对应插图，选型只靠文字清单，无法直观看到决策路径。
+
+**名词先看懂**：
+
+- **CAP 定理**：网络分区发生时，一致性和可用性只能二选一；分区不是选项而是日常故障。参考 [CAP theorem](https://en.wikipedia.org/wiki/CAP_theorem)。
+- **强一致 / 最终一致 / 因果一致**：任何时候读到最新值 / 停止写入后各副本最终收敛，收敛前可能读到旧值 / 有因果关系的写入保证按顺序可见。参考 [Dynamo 论文](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf)。
+- **NoSQL 四类**：键值（Redis）、文档（MongoDB）、列族（Cassandra/HBase）、图（Neo4j），各有各的数据模型。参考 [NoSQL Distilled 要点](https://martinfowler.com/articles/nosqlKeyPoints.html)。
+- **Polyglot Persistence**：关系库打底，按服务边界引入专用库，而不是二选一。
+
+**可选方案**：
+
+| 方案 | 是否业界通用 | 做法 | 代价或限制 | 适用场景 |
+|---|---|---|---|---|
+| 默认关系型 + 按需加专用库 | 业界通用（主流） | 三问决策：数据模型 → 一致性 → 扩展；关系库打底，Redis 做缓存、ES 做搜索、图库做推荐 | 每引入一种存储都增加运维复杂度，要有明确理由 | 绝大多数业务系统 |
+| 单机顶不住先架构扩容（绕开类） | 业界通用（主流） | 先加索引、缓存、读写分离、分片（Citus/Vitess），仍留在关系库 | 分片后 JOIN、事务受限 | 关系模型清晰但量大 |
+| 数据模型驱动选 NoSQL | 业界通用（特定场景） | 整体读写选 MongoDB；深关系查询选图库；写多读少事件选列族 | 跨聚合 JOIN 要在应用层拼 | 数据模型天然非关系 |
+| 分区时按业务选 C 或 A | 业界通用（特定场景） | 钱、库存、账号选一致性；点赞、计数、缓存选可用性 | 选一致性要牺牲可用性 | 分布式多副本系统 |
+| 一看量大就换 NoSQL | 不推荐 | 因为「量大」弃关系库 | 最常见的选型误解 | 不建议 |
+
+**⭐ 最佳实践**：默认 PostgreSQL/MySQL，按三问顺序决策：先问数据模型（关系、文档还是图），再问一致性（钱与库存要强一致），最后才问扩展（单机 + 缓存 + 读写分离 + 分片都试过仍不够，才考虑换库）。「连数据模型都答不上来时更要选关系型」——schema 约束会逼你把模型想清楚，之后要改也比从 NoSQL 迁回关系型容易。成熟团队的最终形态是关系库打底 + 按服务边界引入专用库。
+
+**伪代码（最佳实践：三问选型）**：
+
+```text
+function choose_storage(model_hint, consistency_need, scale):
+    # 先问数据模型
+    if model_hint == "graph":      # 核心价值在多跳关系查询
+        return "Neo4j"
+    if model_hint == "document":   # 每次读写一个自包含整体
+        return "MongoDB"
+    storage = "PostgreSQL/MySQL"   # 默认关系型，schema 逼你想清模型
+    # 再问一致性：弱一致数据交给 Redis 做缓存/计数
+    if consistency_need == "weak":
+        storage += " + Redis"
+    # 最后问扩展：先架构扩容，不急着换库
+    if scale.qps > single_db_limit:
+        storage += " + 读写分离 + 分片(Citus/Vitess)"
+        if scale.needs_join_across_shards:
+            plan = "应用层聚合 JOIN"   # 失败路径：分片丢事务，兜底方案
+    return storage
+```
+
+**延伸阅读**：
+
+- [NoSQL Distilled 要点（含「默认关系型」原话）](https://martinfowler.com/articles/nosqlKeyPoints.html)
+- [Amazon Dynamo 论文（可调一致性 N/R/W）](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf)
+- [CAP 定理](https://en.wikipedia.org/wiki/CAP_theorem)
+
+---
+
+## 问题 14：公网安全，书里一个字都没提
+
+**书中在哪**：全书未提。第一章 p.5–33 的架构图全部面向公网用户，但没有任何一节讲 TLS、认证、密码存储、限流防滥用。
+
+**问题是什么**：图 1-4 的负载均衡器已经是公网入口，用户的密码、会话 Cookie、API 令牌都在这些链路上传输。书不写安全，读者会默认「明文 HTTP + 明文存密码」也没问题。第一章建出来的系统，攻击面上有四个洞：传输不加密、密码可被拖库还原、登录接口可被暴力破解、接口可被刷。
+
+**图示审查**：图 1-4 客户端到 LB 的箭头没标 TLS；全书 23 张图没有一张出现 HTTPS 或认证组件。
+
+**名词先看懂**：
+
+- **TLS / HTTPS**：HTTPS = HTTP over TLS；TLS 提供加密、身份验证、完整性三件事。参考 [MDN TLS](https://developer.mozilla.org/en-US/docs/Web/Security/Transport_Layer_Security)。
+- **TLS 终止**：在 LB/CDN/网关完成握手与加解密，证书集中管理；终止点之后要不要再加密取决于对内网的信任度，生产环境最佳实践是全程加密。参考 [Cloudflare SSL 模式](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/)。
+- **慢哈希（KDF）**：Argon2id > scrypt > bcrypt，专为「难暴力破解」设计，必须加随机盐。参考 [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)。
+- **限流四算法**：固定窗口、滑动窗口、令牌桶（允许可控突发，最常用）、漏桶。参考 [Redis Rate Limiting 术语表](https://redis.io/glossary/rate-limiting/)。
+- **HTTP 429**：请求过多，响应带 `Retry-After` 头；429 不能缓存。参考 [RFC 6585](https://www.rfc-editor.org/rfc/rfc6585)。
+- **OWASP Top 10**：当前版本是 2025（2025-11 发布），A01 越权、A04 加密失败、A07 认证失败。参考 [OWASP Top 10](https://owasp.org/Top10/)。
+
+**可选方案**：
+
+| 方案 | 是否业界通用 | 做法 | 代价或限制 | 适用场景 |
+|---|---|---|---|---|
+| 边缘 TLS 终止 + 全程加密 | 业界通用（主流） | LB/CDN 终止 TLS，回源也加密（Full strict），证书集中管理 | 需要内网证书体系 | 所有公网服务 |
+| 慢哈希 + 随机盐存密码 | 业界通用（主流） | Argon2id + 随机盐 + 调高 work factor；绝不存明文或可逆加密 | 登录验证 CPU 开销变大 | 所有存密码的系统 |
+| 分层限流，回 429 | 业界通用（主流） | 边缘限流 + 应用内按用户/API key 限流；登录按 IP + 用户名双维度；超限回 429 + Retry-After | 要维护计数状态，参数要调 | 登录、API、活动接口 |
+| 托管安全服务（消除类） | 业界通用（主流） | 云 WAF、托管身份认证、云密钥管理，不自建 | 供应商锁定，有费用 | 中小团队 |
+| 按 OWASP Top 10 逐项自查（绕开类） | 业界通用 | 上线前用 Top 10:2025 清单做威胁建模 | 需要安全工程投入 | 上线前评审 |
+| 只加密边缘、内网明文 | 不推荐 | 只加密用户到 LB 这一段 | 内网窃听、篡改无防护 | 不建议 |
+
+**⭐ 最佳实践**：公网段强制 TLS，边缘终止 + 全程加密。密码用 Argon2id + 随机盐存储。登录接口按 IP + 用户名双维度限流（只按 IP 会被僵尸网络绕过，只按用户名会被撞库打穿），超限回 429 + Retry-After；关键接口再在应用内按用户/API key 限流做纵深防御。上线前按 OWASP Top 10:2025 逐项自查。
+
+**伪代码（最佳实践：带限流的登录 + 慢哈希比对）**：
+
+```text
+function login(username, password, client_ip):
+    # 第一道防线：登录限流，IP 与用户名双维度
+    if rate_limiter.hit(client_ip, "login") == blocked:
+        return 429, {"Retry-After": 60}
+    if rate_limiter.hit(username, "login") == blocked:
+        return 429, {"Retry-After": 60}
+    user = db.find_user(username)
+    if user == null:
+        return 401            # 账号不存在，不暴露细节
+    # 慢哈希比对；数据库里只存 hash，绝不存明文
+    if not argon2id.verify(password, user.password_hash):
+        return 401            # 失败走同一分支，防账号枚举
+    session_id = random_token()      # 随机会话 ID，非用户信息
+    session_store.set(session_id, user.id, ttl=30分钟)
+    return 200, Set-Cookie(session_id, HttpOnly, Secure, SameSite=Lax)
+```
+
+**延伸阅读**：
+
+- [RFC 6585：429 与 Retry-After](https://www.rfc-editor.org/rfc/rfc6585)
+- [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+- [MDN：Transport Layer Security](https://developer.mozilla.org/en-US/docs/Web/Security/Transport_Layer_Security)
+
+---
+
+## 问题 15：服务间调用韧性，慢依赖会拖垮全服务
+
+**书中在哪**：全书未提。第一章架构图里 Web 层到缓存、数据库、队列的每个箭头都是一次远程调用。
+
+**问题是什么**：远程调用可能变慢、可能失败，但书里的箭头看起来像「调用永远成功」。请求变慢时，客户端一直占着线程等——用 Little's Law 算：100 消息/秒 × 100ms 平均延迟 = 平均 10 个线程；延迟突然飙到 10 秒，就需要 1000 个线程，线程池瞬间耗尽，整个服务被一个慢依赖拖垮。书没有讲超时、重试、熔断、背压这四件事。
+
+**图示审查**：图 1-14 的箭头只画了方向，没有超时、重试、熔断任何标注，强化了「调用不会失败」的错觉。
+
+**名词先看懂**：
+
+- **超时**：每个远程调用必须设超时，连接超时和请求超时分开设。参考 [AWS Builders Library](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)。
+- **指数退避 + 抖动**：重试等待时间每轮翻倍，再加随机抖动；无抖动退避是「明显输家」（AWS 模拟结论）。参考 [AWS 博客](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)。
+- **熔断器**：Closed 正常放行 → 失败率达标转 Open 快速失败 → 一段时间后半开试探。参考 [Fowler CircuitBreaker](https://martinfowler.com/bliki/CircuitBreaker.html)。
+- **背压**：队列深度超阈值时反向收紧入口限流；HTTP 最标准的背压信号是 429 + Retry-After。参考 [Azure Rate Limiting pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/rate-limiting-pattern)。
+- **Bulkhead（舱壁）**：按下游拆线程池/连接池，一个慢依赖只淹没自己的池。
+
+**可选方案**：
+
+| 方案 | 是否业界通用 | 做法 | 代价或限制 | 适用场景 |
+|---|---|---|---|---|
+| 每次调用设超时 | 业界通用（主流） | 先定可接受假超时率（如 0.1%），取下游对应分位数（p99.9）作超时值 | 设太短会引发重试雪崩 | 所有远程调用 |
+| 单层重试 + 退避抖动 | 业界通用（主流） | 重试只在调用栈单一层，指数退避封顶 + 随机抖动；只重试幂等操作；可用本地令牌桶限重试速率 | 非幂等操作不能盲目重试 | 瞬时故障、部分失败 |
+| 熔断器 + 降级（绕开类） | 业界通用（主流） | 失败率达标即快速失败，返回缓存/默认值，半开试探恢复 | Amazon 提示熔断难测试、可能拖长恢复 | 下游不稳定时 |
+| 缓存/CDN 消除远程调用（消除类） | 业界通用（主流） | 高频数据本地缓存、静态资源 CDN，根本不发起远程调用 | 一致性要另行处理 | 读多写少数据 |
+| 队列 + 背压 | 业界通用（特定场景） | 队列削峰；队列深度超阈值反向收紧入口限流 | 增加延迟，要监控队列深度 | 突发流量、削峰 |
+| 不设超时裸调 | 不推荐 | 直接调用依赖 | 一个慢依赖拖垮全服务 | 不建议 |
+
+**⭐ 最佳实践**：所有远程调用设超时（按假超时率定 p99.9）。重试只在单层，指数退避 + 随机抖动，只重试幂等操作。慢依赖用熔断器快速失败并降级返回缓存或默认值。队列深度超阈值时用 429 + Retry-After 向上游传背压。高频读数据用缓存/CDN 直接消除远程调用。
+
+**伪代码（最佳实践：带超时、退避抖动、熔断的调用）**：
+
+```text
+function call_downstream(request):
+    deadline = now() + timeout_for(downstream)  # 超时 = 下游 p99.9
+    for attempt in 1..max_attempts:
+        try:
+            return http.get(downstream, request, timeout=deadline-now())
+        except TimeoutError:
+            if not idempotent(request):
+                raise        # 失败路径：非幂等操作不重试
+            wait(backoff(attempt) + random_jitter())
+    circuit.record_failure()          # 重试耗尽，计入熔断统计
+    if circuit.is_open():
+        return fallback_from_cache(request)  # 熔断：快速失败，返回缓存
+    raise
+```
+
+**延伸阅读**：
+
+- [AWS Builders Library：超时、重试、退避与抖动](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)
+- [AWS Architecture Blog：指数退避与抖动](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)
+- [Martin Fowler：CircuitBreaker](https://martinfowler.com/bliki/CircuitBreaker.html)
+
+---
+
 ## 第二遍重读：漏掉的方案和我还没想透的问题
 
 ### 每题还漏了什么
@@ -880,6 +1054,9 @@ function check_slo():
 | 10 分片 | 广播表；时间分区滚动；用分布式 SQL 库替代手工分片 | 小表复制到全部分片；按时间分区淘汰旧数据；TiDB/CockroachDB 免手工分片 | “不分片”也是方案 |
 | 11 跨分片 | TCC；最大努力通知 + 对账；全局二级索引 | Try-Confirm-Cancel 柔性事务；可靠异步通知 + 对账兜底；DynamoDB 式 GSI | TCC 国内大厂常用（已查透，见问题 11 细节补课） |
 | 12 可观测 | Exemplar；连续剖析；错误追踪 + RUM/合成监控 | 指标关联到 trace；定位 CPU 热点；前端真实用户监控 | 补 |
+| 13 数据库选型 | 整类缺失：CAP、NoSQL 四类、三问决策框架、关系库能扛大流量 | 第一版完全没覆盖选型方法论 | 已补问题 13 |
+| 14 安全 | 整类缺失：TLS、密码哈希、限流、OWASP Top 10 | 第一版只在图示审查提了一句「无 TLS」 | 已补问题 14 |
+| 15 调用韧性 | 整类缺失：超时、退避抖动、熔断、背压 | 第一版只把熔断用在缓存降级场景 | 已补问题 15 |
 
 ### 我自己还没完全想透的问题
 
@@ -916,3 +1093,5 @@ function check_slo():
 - 链接检查：上述链接于 2026-12-29 检查可访问；后续如失效，按官方文档首页重新查找。
 - 未核实项：具体云服务参数、版本行为和性能数字，落地前需按团队环境复核。
 - 本轮查证来源：MySQL 半同步复制（[语义](https://dev.mysql.com/doc/refman/8.0/en/replication-semisync.html)、[接口与参数](https://dev.mysql.com/doc/refman/8.0/en/replication-semisync-interface.html)）；Facebook memcache 租约（[NSDI'13 论文 PDF](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)、[MIT 6.824 FAQ](https://pdos.csail.mit.edu/6.824/papers/memcache-faq.txt)）；Seata [TCC 模式](https://seata.apache.org/docs/user/mode/tcc)；nginx [性能压测博客](https://blog.nginx.org/blog/testing-the-performance-of-nginx-and-nginx-plus-web-servers)；Redis [官方基准](https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/)；Jeff Dean 延迟数字（[gist](https://gist.github.com/jboner/2841832)，本机 curl 网络受限未验证）。MySQL 没有官方 QPS 基准，文中的数据库量级是业界常见参考，须实测。
+- 问题 13 查证来源：[CAP theorem](https://en.wikipedia.org/wiki/CAP_theorem)、[Gilbert-Lynch 证明（NUS 自存档 PDF）](https://www.comp.nus.edu.sg/~gilbert/pubs/BrewersConjecture-SigAct.pdf)、[NoSQL Distilled 要点](https://martinfowler.com/articles/nosqlKeyPoints.html)、[Dynamo 论文](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf)、[Cloudflare + Citus 约 100 万分片](https://blog.cloudflare.com/scaling-out-postgresql-for-cloudflare-analytics-using-citusdb)、[Meta Messenger 从 HBase 迁回 MySQL](https://engineering.fb.com/2018/06/26/core-infra/migrating-messenger-storage-to-optimize-performance/)。未验证（本机被反爬拦截，搜索引擎索引确认存在）：Instagram 两篇工程博文、InfoQ《CAP Twelve Years Later》。
+- 问题 14/15 查证来源：[RFC 6585](https://www.rfc-editor.org/rfc/rfc6585)、[OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)、[OWASP Top 10（2025 版）](https://owasp.org/Top10/)、[AWS Builders Library 超时重试退避抖动](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)、[AWS 博客 指数退避与抖动](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)、[AWS Builders Library 队列积压](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/)、[Fowler CircuitBreaker](https://martinfowler.com/bliki/CircuitBreaker.html)、[MDN TLS](https://developer.mozilla.org/en-US/docs/Web/Security/Transport_Layer_Security)、[Azure Rate Limiting pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/rate-limiting-pattern)。Cloudflare 学习中心页面 curl 被机器人防护拦截但浏览器可访问；sre.google 本网络不可达，相关结论已由 AWS Builders Library 覆盖。
