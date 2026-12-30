@@ -46,3 +46,58 @@
 - **Snowflake ID**：64 位唯一 ID（1 符号位 + 41 时间位 + 10 机器位 + 12 序列位）= 8 字节。
 - **egress 费用**：云出网流量费；AWS 美区约 0.05–0.09 美元/GB（随日期变动）。
 - **Zipf 定律 / 80-20**：少量热门数据占大头，是缓存容量估算的依据。
+
+### 第三章（已收录，来源见 Q&A/notes/第三章-查证-*.md 与 第三章-术语沉淀.md）
+
+- **四步框架**（4-step framework）：系统设计面试的通用流程——理解问题定范围 → 高层设计并获认可 → 深入设计 → 收尾；45 分钟参考 3–10 / 10–15 / 10–25 / 3–5（书自述 rough guide）。本书 p.42–50。
+- **功能需求 / 非功能需求**（Functional Requirement / Non-Functional Requirement，FR / NFR）：系统「要做什么」vs「要做得怎样」（规模、延迟、可用性、一致性、安全、合规）；澄清阶段两类都要问。工业界常用的 NFR 分类见云厂商架构框架。[Azure Well-Architected 五支柱](https://learn.microsoft.com/en-us/azure/well-architected/) / [AWS Well-Architected 六支柱](https://aws.amazon.com/architecture/well-architected/)
+- **buy-in**：面试官对你的方案点头认可，再往下走；Step 2 的出口条件。本书 p.44。
+- **deep dive**（深入设计）：挑 1–2 个关键组件讲到数据结构、选型理由和失败路径，不是每个组件都讲。本书 p.46–47。
+- **red flag / over-engineering**（减分信号 / 过度设计）：面试官警惕的表现——为「设计纯粹」堆组件、忽略代价；思维狭隘、固执也是。本书 p.42。
+- **trade-off**（权衡）：选 A 得到什么、放弃什么、什么条件下该换 B；口头表达用条件句「在 X 下选 A 因为 Y，Z 变了换 B」。本书 p.42、p.50。
+- **ADR**（Architecture Decision Record，架构决策记录）：一页纸记录一个决策，五段：标题 / 背景（冲突的「力」，价值中立）/ 决策（"We will …"）/ 状态 / 后果；是 trade-off 的书面版。[adr.github.io](https://adr.github.io/) / [Nygard 2011](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)
+- **rubric / 评分锚点**（rubric / anchor）：评分表 / 每个分数档对应的「可观察表现」；锚点按级别变，同一设计 mid 与 senior 得分不同。公司官方评分表不公开，流传版均为重构。[interviewersignal 整理（第三方）](https://interviewersignal.com/blog/system-design-interview-scoring-rubric)
+- **Bearer token / Authorization 头**：令牌放请求头 `Authorization: Bearer <token>` 传给服务器；不要放 URL 查询参数。与第一章「Session / JWT / PASETO」条目互补（那里讲令牌内容，这里讲传输位置）。[RFC 6750 §2.1](https://www.rfc-editor.org/rfc/rfc6750)
+- **OAuth 2.0 安全 BCP**（RFC 9700，2025-01）：OAuth 2.0 最佳现行实践，§4.3.2 明确「Clients MUST NOT pass access tokens in a URI query parameter」；本书第 3、11 章的 `?auth_token=` 画法违反此条。[RFC 9700](https://www.rfc-editor.org/rfc/rfc9700)
+- **共享缓存 / 私有缓存**（shared cache / private cache）：CDN、代理是共享缓存——一份响应发给很多人；浏览器是私有缓存——只给一个人。个性化内容绝不能进共享缓存。[MDN Cache-Control](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control) / [RFC 9111 §5.2.2.7](https://www.rfc-editor.org/rfc/rfc9111)
+- **`Cache-Control: private`**：HTTP 响应头，告诉共享缓存「这是个人内容，别存」；忘加的后果是个人信息泄露给其他用户。同上。
+- **load shedding（负载减载）**：过载时主动拒绝多余请求、保住能处理的；限流分两层——认证前按 IP 粗限流，认证后按用户细限流（限流器本体与分层细节见第四章条目）。[AWS Builders' Library](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/)
+- **fan-out**（fan-out on write / on read，推 / 拉）：一条帖子分发给所有好友的过程；写时预计算（读快、热 key 问题）或读时实时聚合（不活跃用户省资源、读慢）。本书 p.171–173（第十一章正式展开）。
+- **信封估算**（back-of-the-envelope estimation）：用常见性能数字手算量级，判断方案是否可行。第二章核心术语，此处补收。本书第二章。
+- **checkpoint / 最小输出物**（检查点 / minimum output）：面试流程术语——每个阶段到点检查是否有「最小可交付物」（假设清单、能走通一条请求的图、一个组件讲到失败路径、三条改进），没有就收缩。来源是第三章 Q&A 问题 8 的最佳实践，书中无此说法。
+
+### 第四章（已收录，来源见 Q&A/notes/第四章-查证-*.md）
+
+- **限流器**（Rate Limiter）：控制「一个客户端一段时间内最多发多少请求」，超了就拒；三要素：按谁算（key）、多长时间（window）、超过怎么办（action）。[Cloudflare 规则文档](https://developers.cloudflare.com/waf/rate-limiting-rules/)
+- **令牌桶**（Token Bucket）：桶里攒令牌、按速率补、满了溢出；每请求拿走一个，没令牌就拒。两参数：桶容量（burst）和补充速率（refill rate）。[AWS API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html) / [Stripe](https://stripe.com/blog/rate-limiters)
+- **漏桶**（Leaky Bucket）：一词两义——**计量式**（Shopify/nginx/Cloudflare：按速率漏出、桶满即拒、允许突发，与令牌桶同构）与**队列式**（本书 p.58：排队、固定速率消费、队满即丢）。谈漏桶先问是哪一种。[Shopify](https://shopify.dev/docs/api/usage/limits) / [nginx limit_req](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)
+- **固定窗口计数器**（Fixed Window Counter）：时间切等长格子，每格一个计数器，到顶就拒；边界处能放过约 2 倍额度。Kong OSS 与 Lyft 默认用它。[Kong 博客](https://konghq.com/blog/engineering/how-to-design-a-scalable-rate-limiting-algorithm)
+- **滑动窗口日志**（Sliding Window Log）：记每个请求的时间戳，来新请求时删掉窗口外的、数剩下的；最精确但内存随请求数线性涨。[ClassDojo](https://engineering.classdojo.com/blog/2015/02/06/rolling-rate-limiter/)
+- **滑动窗口计数器**（Sliding Window Counter，近似算法）：只存「上一窗口计数 + 本窗口计数」，按当前窗口进度加权估计；Cloudflare 实测 4 亿请求误判 0.003%，Kong 与 Cloudflare 默认它。[Cloudflare 博客](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/)
+- **惩罚期**（mitigation timeout / penalty）：触限后固定封一段时间；对应「被拒请求也计数」语义。[Cloudflare](https://developers.cloudflare.com/waf/rate-limiting-rules/) / [Kong adv](https://developer.konghq.com/plugins/rate-limiting-advanced/)
+- **读-改-写竞态**（get-then-set race）：两进程同时读旧值、各自加一、互相覆盖，计数少加。[Kong 博客](https://konghq.com/blog/engineering/how-to-design-a-scalable-rate-limiting-algorithm)
+- **先写后判**（set-then-get）：先 INCR 拿到新值再判断是否超限，INCR 原子所以不丢数。[Redis INCR](https://redis.io/docs/latest/commands/incr/)
+- **INCR / EXPIRE / MULTI**：INCR 原子加一，EXPIRE 设过期；两条分开发不原子（INCR 后崩、EXPIRE 没发 = key 永不过期）；用 MULTI…EXEC 或 Lua 绑成一步。[Redis INCR rate limiter pattern](https://redis.io/docs/latest/commands/incr/)
+- **Lua 脚本**（Redis EVAL）：多条命令送服务端一次执行、中途不插队；限流「判断 + 计数 + 设 TTL」的标准写法。[Redis EVAL](https://redis.io/docs/latest/commands/eval/)
+- **Sorted Set**（ZSET）：按 score 排序的集合；滑动窗口日志用时间戳做 score。[ClassDojo](https://engineering.classdojo.com/blog/2015/02/06/rolling-rate-limiter/)
+- **粘性会话**（Sticky Session）：同一客户端总打同一台限流器，省掉跨节点同步；节点故障丢状态、负载不均，书和 Kong 都不推荐。[Kong 博客](https://konghq.com/blog/engineering/how-to-design-a-scalable-rate-limiting-algorithm)
+- **最终一致性**（Eventual Consistency）：各节点先各记各的、过一会儿同步；额度最多被放大「同步间隔 × 节点数 × 单节点速率」。[Kong adv](https://developer.konghq.com/plugins/rate-limiting-advanced/)
+- **过限 key 本地缓存**（over-limit cache）：已超限的 key 在网关内存里记一下，后续不再查 Redis。Lyft 与 Cloudflare 都用。[Lyft ratelimit](https://github.com/envoyproxy/ratelimit)
+- **时钟偏移**（Clock Skew）：不同机器的「现在」差几毫秒到几秒还可能回拨；IETF RateLimit 草案因此只用相对秒数不用 UNIX 时间戳。[IETF draft](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/)
+- **NTP / 闰秒涂抹**（Leap Smearing）：NTP 对齐时钟；闰秒时云厂商把一秒摊到一天里慢慢抹掉，避免时钟倒退。[AWS Time Sync](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html)
+- **fail-open / fail-closed**：依赖挂了是放行还是拒绝。Stripe、Envoy 默认 fail-open；登录/支付端点应 fail-closed。[Stripe](https://stripe.com/blog/rate-limiters) / [Envoy](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/rate_limit_filter)
+- **本地降级**（fallback to local）：Redis 断了改用节点内存计数、恢复后同步。[Kong adv](https://developer.konghq.com/plugins/rate-limiting-advanced/)
+- **PoP**（Point of Presence，接入点）：云厂商全球边缘机房；anycast 让同一 IP 总落同一 PoP，所以 Cloudflare 按 PoP 各算各的限流。[Cloudflare 博客](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/)
+- **Redis Sentinel / Cluster**：Sentinel 监控主从自动切；Cluster 按 16384 槽分片。[Sentinel](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/) / [Cluster spec](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/)
+- **429 Too Many Requests**：RFC 6585 的「请求太多」状态码；SHOULD 带说明、MAY 带 `Retry-After`。[RFC 6585 §4](https://www.rfc-editor.org/rfc/rfc6585)
+- **Retry-After**：RFC 9110 §10.2.3 标准头，告诉客户端等多少秒再来；书里的 `X-Ratelimit-Retry-After` 是非标拼法。[RFC 9110 §10.2.3](https://www.rfc-editor.org/rfc/rfc9110)
+- **RateLimit / RateLimit-Policy 头**（IETF 草案）：正在标准化的限流头 `RateLimit: "policy";a=剩余;w=窗口秒数`；2026-11 仍是 draft-12。[draft-ietf-httpapi-ratelimit-headers](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/)
+- **X-Ratelimit-Limit/Remaining/Reset**：事实上的厂商惯例头，Reset 语义各家不同。[IETF draft 附录](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/)
+- **503 vs 429**：429 = 你发太多（客户端的错）；503 = 我整体过载（服务端的错）。nginx limit_req 默认回 503。[nginx](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html) / [Stripe](https://stripe.com/blog/rate-limiters)
+- **API Gateway**（API 网关）：所有 API 流量统一入口，顺手做鉴权、限流、TLS 终止。[Kong 博客](https://konghq.com/blog/engineering/how-to-design-a-scalable-rate-limiting-algorithm)
+- **纵深分层限流**：边缘按 IP 粗限 → 网关按租户/API key 限 → 服务内按业务规则限；AWS API Gateway 四层按序生效。[AWS API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html)
+- **影子模式**（Shadow Mode / Dry Run）：规则只记指标不真拦，用来观察会拦多少正常流量再调阈值；Stripe 叫 dark launch，nginx 叫 `limit_req_dry_run`。[Stripe](https://stripe.com/blog/rate-limiters) / [nginx](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)
+- **near_limit 指标**：Lyft ratelimit 统计「达到阈值 80% 但没超」的请求数。[Lyft ratelimit](https://github.com/envoyproxy/ratelimit)
+- **背压**（Backpressure）：下游忙不过来时把「慢」的信号传回上游；限流是最粗暴的背压。队列必须有界、有超时。[Kong FAQ](https://developer.konghq.com/plugins/rate-limiting-advanced/)
+- **负载脱落**（Load Shedding）：系统吃紧时主动丢低优先级请求保高优先级；Stripe 对非关键方法超 80% 配额回 503。[Stripe](https://stripe.com/blog/rate-limiters)
+- **kill switch**（限流器开关）：规则本身出错时能一键关掉。[Stripe](https://stripe.com/blog/rate-limiters)
