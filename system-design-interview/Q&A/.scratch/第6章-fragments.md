@@ -427,3 +427,39 @@
 - 所有「默认值」（N=3、W=R=2、心跳周期、hint TTL、FPR、fsync 周期）书里要么没给要么没出处，正文标「本文假设」或查到的来源，别混。
 - 「Cassandra 用 vector clock」是书的错误，正文要明说并给 LWW 来源。
 - 本文件所有链接均未 curl，全部按「未核实」处理。
+
+## 阶段 2 更正（续跑子代理追加，2026-12-30；以上原文一字未改）
+
+> 候选链接批量 curl 60 个、抓正文 50 页；原话见 `Q&A/notes/第六章-查证-原始来源.md`、`-生产实现.md`、`-竞争方案.md`。正文 `Q&A/Q&A-第六章.md` 14 题、771–918 字、伪代码 9–15 行。以下是对本文件阶段 1 各节的更正。
+
+### 候选问题的合并与去留
+
+| fragments 编号 | 正文处理 | 说明 |
+|---|---|---|
+| A2 + A3 | 合并为问题 3 | 「N/W/R 默认」与「一致性模型缺中间档」共用同一张方案表（按请求分级） |
+| A1、A4、A5、A6、A7、A8、A9、A10、A11、A12、A13 | 各成一题（问题 1、2、4、5、6、7、8、9、10、11、12） | 结构未变 |
+| C14 + C15 | 合并为问题 13 | 安全与韧性都是「图 6-17 每根箭头的隐含前提」，合题更省字数 |
+| C16 + D17 | 合并为问题 14 | 选型结论「放不进内存才上 Dynamo 式」由估算表直接推出 |
+| B 组全部 | 并入对应 A 题（与交接说明一致） | 图 6-6 实线 s0 vs 正文 s1 只在审查表记一笔 |
+| E 组重叠 | 只引用第五章，不重写 | — |
+
+### U1–U32 的核实结果（详见查证 ③ §3）
+
+- ✅ 核实：U1（periodic / 10000 ms）、U2（0.01 / Leveled 0.1；ddl 页另写 0.00075，两页不一致）、U4（3 h）、U5（phi 8 + generation）、U6（gc_grace 864000 + 手动 repair）、U9（LADIS 2009 原话）、U12（「say 10」+「has not surfaced in production」）、U17（叶子哈希 value）、U23（SWIM PDF + Consul 页）、U25（igvita 200）、U29（RFC 9162 §2.1.1 原文）、U27（Bigtable 替代：LADIS 转述 + Cassandra 存储引擎页）。
+- ⚠️ 部分核实、其余删除：U3（`read_repair_chance 0.1` **删除**，5.0 文档改为 `read_repair = BLOCKING` 默认）、U7（「增量修复不用 Merkle」**改写**为文档原话「只修上次之后的分区」，repairedAt 不进正文）、U10（条件写核实，「单项版本号」不写）、U11（「half the cost」核实，400 KB **删除**）、U13（read repair 与「transient」核实，「throttled」全文无命中**删除**）、U24（64 MB 核实，10 bit/key 不写）、U26（NODE_TIMEOUT 语义核实，15000 不写）、U31（只写 Dynamo「(3,2,2)」，Cassandra / HBase 默认 RF 不写）、U32（Riak DVV / ScyllaDB 不标）。
+- ❌ 未核实（本机不可访问，不进正文）：U8（docs.datastax.com 404）、U18（Brewer 2012：InfoQ 405 / berkeley 404）、U19（PACELC：umd 404 / blogspot 空）、U20（PBS：vldb 返回 HTML）、U21（Riak DVV 跳回首页）、U22（CRDT：hal Anubis 反爬）、U28（memcached.org 首页无 UDP 说明）。
+- ❌ **反向核实（原文相反或误记）**：U14（Dynamo 读状态机是「fail the request」，不是「超时后向更多节点发读」；推测读改引 Cassandra `speculative_retry`）、U15（「every data center contains a full copy」全文无命中，原话是「the preference list… spread across multiple data centers」）、U16（「one million buckets」不是 Dynamo 原话，标书的假设）、U30（「两个独立来源」不出自 Dynamo，Dynamo 立场是「purely local… entirely sufficient」且放弃了全局失败视图）。
+
+### 估算更正（D17）
+
+- (g) 存储：原算「10 亿 × 10 KB × 3 ÷ 4 TB ≈ 8 台」漏了 compaction 空间放大余量；正文按 ×2 余量改 **16 台**（8 台是裸容量下限）。
+- (e) hint：原按 1 h 算 36 GB；正文按 Cassandra 默认窗口 3 h 算 **108 GB**（1000 写/s × 10 KB 仍是假设）。
+- (c) bloom：公式 ≈ 1.44·log₂(1/p) 是本文计算；可引的来源只有 Cassandra 页「0.01 需要约 3 倍于 0.1 的内存」。
+- (f) 尾延迟：W=2 vs W=3 用「各副本独立慢」假设，相关性慢未算（已进第二遍重读）。
+
+### 其他更正
+
+- Cassandra 5.0 文档路径已迁移到 `/doc/latest/cassandra/…`，本文件「阶段 1-D」和 A 组里写的旧路径（`/architecture/gossip.html`、`/cql/dml.html`、`/configuration/cass_yaml_file.html`）全部 404；正文一律用新路径。
+- 「ppi 异常共 7 张」中 p091（6-2）、p093（6-4）图文无出入；「ppi 异常 → 图文不同步」对 6-3 / 6-12 / 6-13 / 表 6-2 成立，对 6-2 / 6-4 不成立——retro 已按此措辞。
+- 需人工复核的图不变（9 张），正文图示审查表已逐张标注「以本文件阶段 1-A 为准」。
+- 术语沉淀按任务说明写 `notes/第六章-术语沉淀.md`（本文件名用「第6章-」，两种前缀并存，主会话合并时注意）。
