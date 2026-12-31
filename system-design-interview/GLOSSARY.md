@@ -207,3 +207,79 @@
 - **Cuckoo filter**：能删除的布隆过滤器替代——「they do not support deletion. Their variances to enable deletion (like counting Bloom filters) usually require much more space」；在低误判率（< 3%）下比布隆过滤器省空间；`Delete(item)` 前必须确保元素真在过滤器里。短链一旦支持过期 / 删除，布隆过滤器就不能用了。[cuckoofilter README](https://raw.githubusercontent.com/efficient/cuckoofilter/master/README.md)
 - **大小写不敏感字母表（Crockford Base32）**：32 个字符、去掉易混的 I / L / O / U（「I Can be confused with 1 … O Can be confused with 0 … U Accidental obscenity」），解码时大小写都认。语音、印刷、二维码、OCR 场景下 base62 的 `a` / `A` 会被读错，32⁸ ≈ 1.1 万亿，8 位即可覆盖 3650 亿。[crockford.com/base32](https://crockford.com/base32.html)
 - **浏览器 URL 长度上限 2 MB（Chromium `kMaxURLChars`）**：`inline constexpr size_t kMaxURLChars = 2 * 1024 * 1024;`。书的「平均 100 字节」是均值不是上限——列按均值定（`VARCHAR(255)`）就会截断，截断 = 跳到错地址。[chromium url_constants.h](https://raw.githubusercontent.com/chromium/chromium/main/url/url_constants.h)
+
+### 第九章（网页爬虫）
+
+- **种子 URL（seed URL）**：爬虫出发时已知的网址，之后从页面链接逐步发现其他可抓取页面。[书第九章](markdown/System%20Design%20Interview%20by%20Alex%20Xu.md#chapter-9-design-a-web-crawler)
+- **URL 前沿（URL frontier）**：存放尚未处理网址并决定下次抓哪个的调度结构。[第九章查证](Q%26A/notes/第九章-查证-RFC与现代爬虫.md)
+- **机器人排除协议（Robots Exclusion Protocol，REP）**：网站通过 `robots.txt` 表达对自动抓取器的规则；它不替代登录或访问控制。[第九章查证](Q%26A/notes/第九章-查证-RFC与现代爬虫.md)
+- **抓取礼貌（crawl politeness）**：控制对单个站点的并发和请求节奏，避免抓取给目标造成过载。[第九章问答](Q%26A/Q%26A-第九章.md)
+- **爬虫陷阱（spider trap）**：链接可以生成近乎无穷的地址，爬虫花掉大量预算却没有得到相应的新内容。[第九章问答](Q%26A/Q%26A-第九章.md)
+- **内容指纹（content fingerprint）**：对下载内容计算的摘要，用来判断页面内容是否重复；判定对象不同于 URL 去重。[第九章查证](Q%26A/notes/第九章-查证-估算与去重.md)
+- **重访（recrawl / revisit）**：隔一段时间重新抓取已知页面，以查到更新、重定向或删除。[第九章问答](Q%26A/Q%26A-第九章.md)
+
+### 第十章（通知）
+
+- **通知意图（notification intent）**：持久记录一项需要通知谁、因何通知的业务决定；它可以派生多条渠道投递。[第十章问答](Q%26A/Q%26A-第十章.md)
+- **提供商接受（provider accepted）与送达回执（delivery receipt）**：提供商接受是第三方收下请求，回执描述它可报告的下游状态，两者均不直接证明用户看到了通知。[第十章问答](Q%26A/Q%26A-第十章.md)
+- **歧义结果（ambiguous outcome）**：调用超时后，调用方不知道对方未处理、处理途中还是处理成功但回应丢了。[第十章问答](Q%26A/Q%26A-第十章.md)
+- **重试预算（retry budget）**：在指定时间或负载范围内允许的重试上限，防止失败引起更多负载。[第十章问答](Q%26A/Q%26A-第十章.md)
+- **退订屏障（unsubscribe barrier）**：退订状态生效后，旧任务在发送前也必须通过最新的偏好校验。[第十章问答](Q%26A/Q%26A-第十章.md)
+- **渠道折叠键（collapse key）**：把可相互替代的待投通知分到一组，允许只保留其中较新的状态提示。[第十章问答](Q%26A/Q%26A-第十章.md)
+
+### 第十一章（信息流）
+
+- **信息流候选集（feed candidate set）**：准备给读者评估的一批帖子标识，经过可见性检查和排序后才可返回。[第十一章：收件箱与补齐](Q%26A/Q%26A-第十一章.md#问题-3收件箱存-id-后怎么快速补齐帖子)
+- **对象补齐（hydration）**：用候选标识成批取得帖子和作者对象，得到前端能展示的记录。[书 §Newsfeed retrieval deep dive](markdown/System%20Design%20Interview%20by%20Alex%20Xu.md#newsfeed-retrieval-deep-dive)
+- **复合游标（composite cursor）**：用多个排序字段定位分页断点，主排序值重复时还能用下一字段分出先后。[第十一章：分页](Q%26A/Q%26A-第十一章.md#问题-6固定什么边界才能翻页)
+- **刷新上界（refresh watermark）**：一次浏览会话确认的候选窗口上端，新于上界的内容留到刷新后的窗口。[第十一章：分页](Q%26A/Q%26A-第十一章.md#问题-6固定什么边界才能翻页)
+- **派生索引（derived index）**：由事实数据计算出来、丢了能重建的查询资料，读者收件箱是本章的例子。[第十一章：恢复](Q%26A/Q%26A-第十一章.md#问题-7丢了缓存该从哪里重来)
+
+### 第十二章（聊天）
+
+- **持久接受确认（durable acceptance ACK）**：发送方收到的服务端确认，表示消息已到达事前约定的持久化边界；不代表收件设备已收到。[第十二章问答](Q%26A/Q%26A-第十二章.md)
+- **已读回执（read receipt）**：表示收件方客户端报告阅读进度；它与已接受和设备送达分属不同阶段。[第十二章问答](Q%26A/Q%26A-第十二章.md)
+- **会话内局部有序（per-conversation ordering）**：为同一个会话内的消息约定先后关系，不为不同会话建立全局顺序。[第十二章问答](Q%26A/Q%26A-第十二章.md)
+- **连续提交水位（contiguous committed watermark）**：到该位置为止，每条应交付的记录都已有确定结果；它可能小于最大已见序号。[第十二章问答](Q%26A/Q%26A-第十二章.md)
+- **游标缺口（cursor gap）**：断点和新记录之间仍有客户端没确认的区间，需要补齐或以快照重新同步。[第十二章问答](Q%26A/Q%26A-第十二章.md)
+- **连接租约（connection lease）**：连接归属在有限时间内有效，需要续约；代次字段帮助识别重连后的旧连接事件。[第十二章问答](Q%26A/Q%26A-第十二章.md)
+
+### 第十三章（搜索自动补全）
+
+- **自动补全（autocomplete / typeahead）**：用户仍在输入时，根据已输入的前缀给出可选择的候选词或短语。[第十三章问答](Q%26A/Q%26A-第十三章.md)
+- **前缀树（trie / prefix tree）**：有相同前缀的字符串共享路径，沿前缀走到节点即可查其候选。[第十三章查证](Q%26A/notes/第十三章-查证-索引与生产实现.md)
+- **有限状态转换器（Finite-State Transducer，FST）**：在处理输入串状态转移时产生输出，也可用于紧凑表示大量词条与对应数据。[第十三章查证](Q%26A/notes/第十三章-查证-索引与生产实现.md)
+- **边缘 n 元片段（edge n-gram）**：只截取从词开头起的若干长度片段，以便用普通查索引机制找前缀。[第十三章查证](Q%26A/notes/第十三章-查证-索引与生产实现.md)
+- **扩展字素簇（extended grapheme cluster）**：Unicode 分段规则定义的一个用户感知字符单位，可以由多个码点组成。[第十三章查证](Q%26A/notes/第十三章-查证-估算与Unicode.md)
+- **输入法编辑器（Input Method Editor，IME）**：把按键组合成目标字符；组合期间的文本可能还未提交。[第十三章查证](Q%26A/notes/第十三章-查证-客户端安全与新鲜度.md)
+- **防抖（debounce）**：等短时间内输入暂时稳定再触发查询，减少跟不上输入速度的请求。[第十三章问答](Q%26A/Q%26A-第十三章.md)
+
+### 第十四章（视频服务）
+
+- **自适应码率（Adaptive Bitrate，ABR）**：播放器根据可用带宽和缓冲情况改选更低或更高码率的可播放版本。[第十四章查证](Q%26A/notes/第十四章-查证-转码播放与恢复.md)
+- **图像组（Group of Pictures，GOP）**：视频编码中按帧间引用组织的一组画面；并不是任意一段上传字节。[第十四章问答](Q%26A/Q%26A-第十四章.md)
+- **媒体分段（media segment）**：播放器按播放清单拉取的短段媒体；它的边界与上传分片不必相同。[第十四章查证](Q%26A/notes/第十四章-查证-转码播放与恢复.md)
+- **编码梯度（encoding ladder）**：同一视频可选的画质、分辨率和码率组合。[第十四章问答](Q%26A/Q%26A-第十四章.md)
+- **分段对象上传（multipart upload）**：先上传一个对象的多段字节，再用完成操作让整体对象可用。[第十四章查证](Q%26A/notes/第十四章-查证-上传与安全.md)
+- **预签名 URL（presigned URL）**：在地址上带有签名，有效期间允许持有者按限定方式访问对象。[第十四章查证](Q%26A/notes/第十四章-查证-上传与安全.md)
+- **数字版权管理（Digital Rights Management，DRM）**：用受控解密和授权机制限制媒体如何播放；它不是单纯的传输加密。[第十四章问答](Q%26A/Q%26A-第十四章.md)
+- **有向无环图（Directed Acyclic Graph，DAG）**：用有方向且不能绕回起点的依赖边描述哪些任务先于哪些任务。[第十四章查证](Q%26A/notes/第十四章-查证-转码播放与恢复.md)
+
+### 第十五章（网盘）
+
+- **存储配额（storage quota）**：允许账户占用的逻辑容量上限，与对象副本占用的物理磁盘量不同。[第十五章查证](Q%26A/notes/第十五章-查证-原始来源.md)
+- **可恢复上传（resumable upload）与上传会话（upload session）**：先建立有状态的临时会话，重连后按服务端已接收的范围继续传。[第十五章查证](Q%26A/notes/第十五章-查证-生产实现.md)
+- **文件版本清单（file version manifest）**：按顺序列出组成一个文件版本的块及校验信息，用来重建那个版本。[第十五章问答](Q%26A/Q%26A-第十五章.md)
+- **内容定义分块（content-defined chunking）**：根据内容特征找边界，插入字节后多个后续块仍可能保持相同边界。[第十五章问答](Q%26A/Q%26A-第十五章.md)
+- **比较并交换（Compare-And-Swap，CAS）**：只有状态仍等于预期的旧值时才写新值；文件同步用它检查更新基于的版本。[第十五章问答](Q%26A/Q%26A-第十五章.md)
+- **访问控制列表（Access Control List，ACL）**：记录主体可以对哪些资源执行哪些操作的规则列表。[第十五章查证](Q%26A/notes/第十五章-查证-生产实现.md)
+- **变更游标（change cursor / page token）**：保存变更流的续读位置，以便断线重连后仍能追到缺失更新。[第十五章查证](Q%26A/notes/第十五章-查证-生产实现.md)
+- **删除墓碑（tombstone）**：留下一条可同步的删除标记，避免旧客户端缓存或迟到事件让数据复活。[第十五章问答](Q%26A/Q%26A-第十五章.md)
+
+### 第十六章（持续学习）
+
+- **一手来源 / 二手技术综述（primary / secondary source）**：前者由机制的作者或负责方直接发布，后者由第三方整理；引用关键主张时优先查前者原文。[第十六章查证](Q%26A/notes/第十六章-查证-资源状态与来源等级.md)
+- **历史架构快照（historical architecture snapshot）**：对某时间、负载和约束下架构的公开记录；不能自行推广为当前部署。[第十六章查证](Q%26A/notes/第十六章-查证-一手案例与方法.md)
+- **规范 URL（canonical URL）**：在引用场景中指内容发布方可直接定位该材料的地址，区别于短链或转载入口。[第十六章问答](Q%26A/Q%26A-第十六章.md)
+- **证据边界（evidence boundary）**：一份材料足以支持的结论与不能外推的结论之间的界线。[第十六章问答](Q%26A/Q%26A-第十六章.md)
+- **迁移练习（transfer exercise）**：改变原案例的需求或约束，用同一思路重做设计，并解释哪些方案应该随之改变。[第十六章问答](Q%26A/Q%26A-第十六章.md)
