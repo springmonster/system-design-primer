@@ -1,0 +1,29 @@
+HTTP/2 301 
+date: Thu, 31 Dec 2026 00:20:47 GMT
+content-type: text/html; charset=utf-8
+location: https://example.com/ch8-test
+set-cookie: __cf_bm=2plRHhIS3d0jgsQY5ZsevD5WmrElD7k_zyvT2m.ksM0-1798676446.942019-1.0.1.1-ymirU2fq6gTUSLUHRraQO7ZYRLKNGKrb9BVTUfolgRLSOpjq6quabusF0OWU9R7KZ619dT1wsTXXilsrKYmMJBvqF6Kry1YYuyWkVytprSlO9utXQQdyIQtNMAsRbPlF; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=tinyurl.com; Expires=Thu, 31 Dec 2026 00:50:47 GMT
+set-cookie: _cfuvid=Z7U._QdphGpeqqEfuqG7WH9LfxFHwIRtDi9KXLUOTh4-1798676446.942019-1.0.1.1-Tgq.N40iFJ_ilDKPC_IFKEi.oKGgr5p1qHnnisLoP3g; HttpOnly; SameSite=None; Secure; Path=/; Domain=tinyurl.com
+cf-ray: a7251ed15a3e2be3-LAX
+cf-cache-status: HIT
+access-control-allow-origin: https://tinyurl.com
+cache-control: no-store, no-cache, must-revalidate
+expires: 0
+server: cloudflare
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+pragma: no-cache
+content-security-policy: default-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none';
+permissions-policy: camera=(), geolocation=(), microphone=(), payment=()
+referrer-policy: unsafe-url
+x-content-type-options: nosniff
+x-lighttpd-longurl: https://example.com/ch8-test
+x-robots-tag: noindex
+x-snippet-status: HIT
+x-snippet-store: stored ttl=60 cdn=none
+x-tinyurl-redirect: eyJpdiI6ImR0S3Y5Nk5QWEFOTk5vanFySzlBNkE9PSIsInZhbHVlIjoiUmJZR2FTTG8yN0dib1BwSGJ5Y092aGgxdzBkVlF1MHl3UkF3VnZ1N0o4R05ocWcrNGJNZFgvZDJKQ2ZtYlVhNCIsIm1hYyI6ImQwMDgxNGU5NTQyOWZmZTFjZDQxZjBlYTU3YTQwNGZiZTM2YTQ2NTlmMDM5NWVkZWFiZjQ4ZGQ1YzU0MzgwMDYiLCJ0YWciOiIifQ==
+x-tinyurl-redirect-type: redirect
+x-tinyurl-target: https://example.com/ch8-test
+x-trace-id: 01MB4Q4NXC47KA2CNGGRG1HWVB
+x-xss-protection: 1; mode=block
+alt-svc: h3=":443"; ma=86400
+
